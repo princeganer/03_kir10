@@ -1,0 +1,16 @@
+# folders
+*/__pycache__
+
+# data folders
+/data/01_raw
+/data/02_processed
+
+
+# dataset
+*.zip
+
+# virtual environment
+/.venv
+
+# submissions
+!/data/03_finished/submission*.csv
