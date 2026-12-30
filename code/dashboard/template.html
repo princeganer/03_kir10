@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kirana10 margin dashboard</title>
+<style>
+:root{color-scheme:light;--blue:#257de0;--red:#ec4647;--grey:#a3a29b;--ink:#191919;--muted:#5f5e59;--line:#e3e2db;--soft:#f6f5f1}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 "Segoe UI",system-ui,Roboto,Arial,sans-serif;color:var(--ink);background:#fff}
+header,main,footer{max-width:1180px;margin:0 auto;padding:0 20px}
+header{padding-top:20px}
+h1{font-size:25px;line-height:1.2;margin:0}
+h2{font-size:17px;margin:0 0 2px}
+p{margin:0 0 8px}
+.sub,.note{color:var(--muted)}.note{font-size:13px;margin:4px 0 0}
+#bar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}
+#bar>div{max-width:1180px;margin:0 auto;padding:8px 20px}
+[role=tablist]{display:flex;gap:4px;overflow-x:auto}
+[role=tab]{border:0;background:none;font:inherit;padding:7px 12px;border-radius:6px;cursor:pointer;white-space:nowrap;color:var(--muted)}
+[role=tab]:hover{background:var(--soft)}
+[role=tab][aria-selected=true]{background:#e4effc;color:#114a8b;font-weight:600}
+#filters{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding-top:8px}
+label{font-size:14px}
+select,button.plain{font:inherit;font-size:14px;padding:5px 8px;border:1px solid #c3c2b7;border-radius:6px;background:#fff;color:var(--ink)}
+button.plain{cursor:pointer}button.plain:hover{background:var(--soft)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+section{padding:18px 0 8px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-bottom:22px}
+.t4{grid-template-columns:repeat(4,1fr)}.t2{grid-template-columns:repeat(2,1fr)}@media(max-width:760px){.t4{grid-template-columns:repeat(2,1fr)}.tile b{font-size:19px!important}}
+.tile{background:var(--soft);border-radius:8px;padding:12px 14px}
+.tile span{display:block;font-size:13px;color:var(--muted)}.tile b{display:block;font-size:24px;line-height:1.3}
+.card{margin-bottom:28px;min-width:0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:28px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px}
+svg{display:block;width:100%;height:auto;font-size:13px}svg text{fill:var(--ink)}svg .m{fill:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;margin:6px 0}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{background:var(--soft);font-weight:600}
+th button{font:inherit;border:0;background:none;padding:0;cursor:pointer;color:inherit}
+details{font-size:14px;margin-top:6px}summary{cursor:pointer;color:var(--muted)}
+#tip{position:fixed;pointer-events:none;background:#191919;color:#fff;font-size:13px;line-height:1.45;padding:7px 10px;border-radius:6px;max-width:270px;z-index:9;display:none;white-space:pre-line}
+.checks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0}
+.ctl{margin-bottom:16px}.ctl label{display:block;font-weight:600}.ctl input[type=range]{width:100%;accent-color:var(--blue)}
+.ctl.chk label{font-weight:600}.ctl small{color:var(--muted);font-size:13px;display:block}
+.dim{opacity:.5}
+footer{border-top:1px solid var(--line);padding-top:12px;padding-bottom:30px;color:var(--muted);font-size:13px;margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Why is Kirana10 growing but losing money?</h1>
+  <p class="sub">Clean orders, April to November 2026, Indian time. Margin means contribution margin: what customers paid, less goods, rider, packaging, payment and refund costs.</p>
+</header>
+<div id="bar"><div>
+  <div role="tablist" aria-label="Views"></div>
+  <div id="filters">
+    <label>City <select id="city"></select></label>
+    <label>Store <select id="store"></select></label>
+    <label id="lFrom">Compare <select id="from"></select></label>
+    <label id="lTo"><span id="toWord">with</span> <select id="to"></select></label>
+    <button class="plain" id="reset">Reset</button>
+  </div>
+</div></div>
+<main id="main"></main>
+<footer>Duplicate rows, test accounts (QA…), test store S000 and cancelled orders are removed, and Pune amounts recorded in paise since 15 September are converted to rupees. Kirana10 and its data are fictional. ₹1 lakh = ₹1,00,000.</footer>
+<div id="tip" role="status"></div>
+<script>
+"use strict";
+const D = /*DATA*/null;
+const MN = {4:"Apr",5:"May",6:"Jun",7:"Jul",8:"Aug",9:"Sep",10:"Oct",11:"Nov"}, FULL = {4:"April",5:"May",6:"June",7:"July",8:"August",9:"September",10:"October",11:"November"};
+const MS = [4,5,6,7,8,9,10,11], BLUE = "#257de0", RED = "#ec4647", GREY = "#a3a29b";
+const CH = {referral:"Referral",meta_ads:"Meta ads",google_ads:"Google ads",influencer:"Influencer"};
+const cube = D.cube.map(r => Object.fromEntries(D.cubeCols.map((c,i) => [c,r[i]])));
+const cityOf = Object.fromEntries(D.stores.map(s => [s[0],s[1]])), pickers = Object.fromEntries(D.stores.map(s => [s[0],s[3]]));
+const STORES = D.stores.map(s => s[0]).filter(s => s !== "S000").sort(), CITIES = [...new Set(STORES.map(s => cityOf[s]))].sort();
+const TABS = {overview:"Overview",bridge:"Margin bridge",stores:"Stores",refunds:"Refunds",growth:"App and marketing",whatif:"What if"};
+const DEF = {tab:"overview",city:"",store:"",from:9,to:11,metric:"cm",sm:"late",sort:"late",layers:"",noring:"",fv:0,fs:50,ring:"1",b03:"1",v5:"",inf:"1"};
+const S = {...DEF};
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* formatting */
+const sg = v => v < 0 ? "−" : "";
+const int = v => sg(Math.round(v)) + Math.abs(Math.round(v)).toLocaleString("en-IN");
+const rs = (v,dp=2) => (+v.toFixed(dp) < 0 ? "−" : "") + "₹" + Math.abs(v).toLocaleString("en-IN",{minimumFractionDigits:dp,maximumFractionDigits:dp});
+const lakh = v => (+(v/1e5).toFixed(1) < 0 ? "−" : "") + "₹" + Math.abs(v/1e5).toFixed(1) + " lakh";
+const pc = v => v.toFixed(1) + "%";
+const METRICS = {
+  cm:{t:"Margin per order",f:a => a.cm/a.n,u:v => rs(v)}, cmt:{t:"Total margin",f:a => a.cm,u:lakh}, n:{t:"Delivered orders",f:a => a.n,u:int},
+  gmv:{t:"GMV",f:a => a.gmv,u:lakh}, net:{t:"Net revenue",f:a => a.net,u:lakh}, basket:{t:"Average basket",f:a => a.gmv/a.n,u:v => rs(v,0)},
+  late:{t:"Late orders",f:a => 100*a.late/a.n,u:pc}, rf:{t:"Orders refunded",f:a => 100*a.rf/a.n,u:pc}, fest:{t:"Orders using FEST50",f:a => 100*a.fest/a.n,u:pc}
+};
+
+/* data access */
+const inScope = s => (!S.store || s === S.store) && (!S.city || cityOf[s] === S.city);
+function agg(m, ok = inScope) {
+  const o = Object.fromEntries(D.cubeCols.slice(2).map(c => [c,0]));
+  for (const r of cube) if (r.m === m && ok(r.store)) for (const c in o) o[c] += r[c];
+  return o;
+}
+const scope = () => S.store ? `${S.store}, ${cityOf[S.store]}` : S.city || "All stores";
+
+/* chart helpers */
+let W = 1120, HW = 530;                       // chart widths, set from the page width so text stays readable
+const axis = t => t.replace(/\.0+(?=\D|$)/,"");
+const svg = (w,h,label,body) => `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(label)}">${body}</svg>`;
+const T = (x,y,t,a="start",c="",x2="") => `<text x="${x}" y="${y}" text-anchor="${a}" class="${c}" ${x2}>${esc(t)}</text>`;
+const hit = (shape,tip) => shape.replace(/^<(\w+)/, `<$1 data-tip="${esc(tip)}"`);
+function ticks(lo,hi,n=4) {
+  const raw = (hi-lo)/n || 1, p = 10**Math.floor(Math.log10(raw)), st = [1,2,2.5,5,10].map(k => k*p).find(k => k >= raw);
+  const a = []; for (let v = Math.floor(lo/st)*st; v < hi+st*.999; v += st) a.push(+v.toFixed(8)); return a;
+}
+const table = (h,b) => `<div class="scroll"><table><thead><tr>${h.map(x => `<th scope="col">${x}</th>`).join("")}</tr></thead><tbody>${b.map(r => `<tr>${r.map(x => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+const more = (h,b) => `<details><summary>Show the numbers</summary>${table(h,b)}</details>`;
+const legend = a => `<div class="legend">${a.map(([c,t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join("")}</div>`;
+const card = (t,sub,body,extra="") => `<div class="card"><div class="head"><div><h2>${t}</h2><p class="sub">${sub}</p></div>${extra}</div>${body}</div>`;
+/* lines over months: series = [{name,color,v:{month:value}}] */
+function lines(series,u,label,w=W,h=300) {
+  const L = 78, R = 16, B = 30, vals = series.flatMap(s => MS.map(m => s.v[m])).filter(Number.isFinite);
+  const tk = ticks(Math.min(0,...vals),Math.max(0,...vals)), lo = tk[0], hi = tk.at(-1);
+  const x = m => L+20+(w-L-R-40)*(m-4)/7, y = v => 10+(h-B-10)*(1-(v-lo)/(hi-lo));
+  let b = tk.map(v => `<line x1="${L}" x2="${w-R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "#a9a89f" : "#ebeae4"}"/>` + T(L-8,y(v)+4,axis(u(v)),"end","m")).join("");
+  b += MS.map(m => T(x(m),h-8,MN[m],"middle","m")).join("");
+  for (const s of series) {
+    const p = MS.filter(m => Number.isFinite(s.v[m]));
+    b += `<path d="M${p.map(m => `${x(m)},${y(s.v[m])}`).join("L")}" fill="none" stroke="${s.color}" stroke-width="2.5"/>` + p.map(m => `<circle cx="${x(m)}" cy="${y(s.v[m])}" r="4.5" fill="${s.color}" stroke="#fff" stroke-width="1.5"/>`).join("");
+  }
+  const sw = (w-L-R-40)/7;
+  b += MS.map(m => { const v = series.filter(s => Number.isFinite(s.v[m])); return v.length ? hit(`<rect x="${x(m)-sw/2}" y="0" width="${sw}" height="${h-B}" fill="transparent" tabindex="0"/>`, `${FULL[m]}\n` + v.map(s => `${s.name}: ${u(s.v[m])}`).join("\n")) : ""; }).join("");
+  return (series.length > 1 ? legend(series.map(s => [s.color,s.name])) : "") + svg(w,h,label,b);
+}
+/* horizontal bars: rows = [{k,v,c,tip}] ; handles negatives */
+function bars(rows,u,label,w=W,left=190,click="") {
+  const rh = 27, h = rows.length*rh+6, lo = Math.min(0,...rows.map(r => r.v)), hi = Math.max(0,...rows.map(r => r.v)), pad = 95;
+  const x = v => left+(lo < 0 ? pad : 0)+(w-left-pad-(lo < 0 ? pad : 0))*(v-lo)/((hi-lo) || 1);
+  return svg(w,h,label,rows.map((r,i) => { const y = i*rh+3, a = x(Math.min(0,r.v)), z = x(Math.max(0,r.v));
+    return T(left-10,y+17,r.k,"end") + `<rect x="${a}" y="${y+3}" width="${Math.max(1,z-a)}" height="19" rx="3" fill="${r.c}"/>` + (r.v < 0 ? T(a-6,y+17,u(r.v),"end") : T(z+6,y+17,u(r.v))) +
+      hit(`<rect x="0" y="${y}" width="${w}" height="${rh}" fill="transparent" tabindex="0" ${click ? `data-${click}="${esc(r.id)}" style="cursor:pointer"` : ""}/>`, r.tip); }).join("") + `<line x1="${x(0)}" x2="${x(0)}" y1="0" y2="${h}" stroke="#a9a89f"/>`);
+}
+const sel = (id,opts,cur,lab) => `<label>${lab} <select data-set="${id}">${opts.map(([k,t]) => `<option value="${k}" ${k === String(cur) ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
+const none = m => `<p>${esc(scope())} has no delivered orders in ${FULL[m]}, because the store had not opened yet. Choose a later month.</p>`;
+
+/* views */
+const V = {
+  overview() {
+    const a = agg(S.from), b = agg(S.to);
+    if (!b.n) return none(S.to);
+    const pt = k => { const M = METRICS[k], q = M.f(b), isP = M.u === pc; if (!a.n) return [M,q,"No orders in "+FULL[S.from]];
+      const p = M.f(a), df = q-p; return [M,q,`${df >= 0 ? "Up" : "Down"} from ${M.u(p)}`]; };
+    const tiles = ["cm","cmt","n","basket","gmv","net","late","rf"].map(pt).map(([M,q,t]) => `<div class="tile"><span>${M.t}</span><b>${M.u(q)}</b><span>${t}</span></div>`).join("");
+    const M = METRICS[S.metric], v = Object.fromEntries(MS.map(m => { const g = agg(m); return [m,g.n ? M.f(g) : NaN]; }));
+    const on = S.layers.split(",").filter(Boolean), LN = {dup:"Duplicate rows",test:"Test orders",cancel:"Cancelled orders"};
+    const lay = (m,l) => D.layers.filter(r => r[1] === m && r[2] === l && inScope(r[0])).reduce((s,r) => s+r[4],0);
+    const cl = Object.fromEntries(MS.map(m => [m,lay(m,"clean") || NaN])), wi = Object.fromEntries(MS.map(m => [m,(lay(m,"clean")+on.reduce((s,l) => s+lay(m,l),0)) || NaN]));
+    const gr = o => Number.isFinite(o[4]) ? `${(100*(o[11]/o[4]-1)).toFixed(0)}% growth from April to November` : "not open in April";
+    return `<h2>${esc(scope())}: ${FULL[S.to]} compared with ${FULL[S.from]}</h2><p></p><div class="tiles t4">${tiles}</div>` +
+      card(`${M.t} by month`,esc(scope()),lines([{name:M.t,color:BLUE,v}],M.u,`${M.t} by month`) + more(["Month",M.t],MS.filter(m => Number.isFinite(v[m])).map(m => [FULL[m],M.u(v[m])])), sel("metric",Object.entries(METRICS).map(([k,x]) => [k,x.t]),S.metric,"Show")) +
+      card("How much does bad data inflate GMV?","Tick a box to add those rows back in. With all three, all stores, you get the company dashboard: ₹2.04 crore in April and ₹3.70 crore in November.",
+        `<div class="checks">${Object.entries(LN).map(([k,t]) => `<label><input type="checkbox" data-layer="${k}" ${on.includes(k) ? "checked" : ""}> ${t}</label>`).join("")}</div>` +
+        lines([...(on.length ? [{name:"GMV with the ticked rows",color:RED,v:wi}] : []),{name:"Clean GMV",color:BLUE,v:cl}],lakh,"GMV by month") +
+        `<p class="note">Clean: ${gr(cl)}.${on.length ? ` With the ticked rows: ${gr(wi)}. In ${FULL[S.to]} they add ${lakh(wi[S.to]-cl[S.to])}.` : ""}</p>` +
+        more(["Month","Clean","With ticked rows"],MS.filter(m => Number.isFinite(cl[m])).map(m => [FULL[m],lakh(cl[m]),lakh(wi[m])])));
+  },
+  bridge() {
+    const a = agg(S.from), b = agg(S.to);
+    if (!a.n) return none(S.from); if (!b.n) return none(S.to);
+    const ch = D.parts.map((k,i) => ({k,v:b["p"+i]/b.n-a["p"+i]/a.n})).filter(r => S.store && S.store !== "B03" || S.city && S.city !== "Bengaluru" ? r.k !== "B03 extra delays" : true).sort((p,q) => p.v-q.v);
+    const s0 = a.cm/a.n, s1 = b.cm/b.n, rows = [{k:FULL[S.from],a:0,b:s0,tot:1}]; let lv = s0;
+    for (const r of ch) { rows.push({k:r.k,a:lv,b:lv+r.v,v:r.v}); lv += r.v; }
+    rows.push({k:FULL[S.to],a:0,b:s1,tot:1});
+    const w = W, left = Math.min(215,w*.5), gap = w < 600 ? 50 : 70, rh = 34, h = rows.length*rh+8, all = rows.flatMap(r => [r.a,r.b]), lo = Math.min(...all), hi = Math.max(...all), x = v => left+gap+(w-left-2*gap-20)*(v-lo)/((hi-lo) || 1);
+    const body = `<line x1="${x(0)}" x2="${x(0)}" y1="0" y2="${h}" stroke="#a9a89f"/>` + rows.map((r,i) => { const y = i*rh+4, l = x(Math.min(r.a,r.b)), z = x(Math.max(r.a,r.b)), t = r.tot ? rs(r.b) : (r.v >= 0 ? "+" : "")+rs(r.v);
+      return T(left-10,y+20,r.k,"end","",r.tot ? 'font-weight="600"' : "") + `<rect x="${l}" y="${y+4}" width="${Math.max(1,z-l)}" height="22" rx="2" fill="${r.tot ? GREY : r.v < 0 ? RED : BLUE}"/>` + (i < rows.length-1 ? `<line x1="${x(r.b)}" x2="${x(r.b)}" y1="${y+26}" y2="${y+rh+4}" stroke="#a9a89f"/>` : "") + T(z+7,y+20,t,"start","",r.tot ? 'font-weight="600"' : "") +
+        hit(`<rect x="0" y="${y}" width="${w}" height="${rh}" fill="transparent" tabindex="0"/>`, r.tot ? `${r.k}: ${rs(r.b)} per order` : `${r.k}\n${t} per order\n${lakh(r.v*b.n)} over ${FULL[S.to]}'s orders`); }).join("");
+    const top = ch.reduce((p,q) => Math.abs(q.v) > Math.abs(p.v) ? q : p);
+    return card(`Margin per order went from ${rs(s0)} to ${rs(s1)}`,`${esc(scope())}, ${FULL[S.from]} to ${FULL[S.to]}. The biggest single cause is ${top.k === "FEST50 discount" ? "the FEST50 discount" : top.k.toLowerCase().replace("b03","B03")}, at ${rs(top.v)} per order.`,
+      legend([[RED,"Lowers margin"],[BLUE,"Raises margin"],[GREY,"Margin per order"]]) + svg(w,h,"Margin bridge",body) +
+      `<p class="note">The bars add up exactly. They show what changed between the two months, so a problem that already existed in ${FULL[S.from]} looks small here.</p>` +
+      more(["Cause","₹ per order",`Total for ${FULL[S.to]}`],ch.map(r => [r.k,rs(r.v),lakh(r.v*b.n)])));
+  },
+  stores() {
+    const rows = STORES.map(s => ({s,a:agg(S.to,q => q === s)})).filter(r => r.a.n), days = {4:30,5:31,6:30,7:31,8:31,9:30,10:31,11:30}[S.to];
+    const C = {n:["Orders",r => r.a.n,int],cm:["Margin per order",r => r.a.cm/r.a.n,v => rs(v)],cmt:["Total margin",r => r.a.cm,lakh],late:["Late orders",r => 100*r.a.late/r.a.n,pc],rf:["Orders refunded",r => 100*r.a.rf/r.a.n,pc],basket:["Average basket",r => r.a.gmv/r.a.n,v => rs(v,0)],load:["Orders per picker a day",r => r.a.n/days/pickers[r.s],v => v.toFixed(1)]};
+    const M = METRICS[S.sm], asc = S.sm === "cm" || S.sm === "cmt", sorted = [...rows].sort((p,q) => (asc ? 1 : -1)*(M.f(p.a)-M.f(q.a)));
+    const hl = S.store || S.city ? inScope : () => true;
+    const tb = [...rows].sort((p,q) => (S.sort === "cm" || S.sort === "cmt" ? 1 : -1)*(C[S.sort][1](p)-C[S.sort][1](q)));
+    const wk = [...new Set(D.weekly.map(r => r[1]))].sort(), by = {}; D.weekly.forEach(r => (by[r[0]] ??= {})[r[1]] = 100*r[2]/r[3]);
+    const foc = S.store || "B03", w = HW, h = 300, x = i => 44+(w-104)*i/(wk.length-1), y = v => 10+(h-42)*(1-v/80);
+    const path = s => "M"+wk.map((k,i) => by[s][k] === undefined ? null : `${x(i)},${y(Math.min(80,by[s][k]))}`).filter(Boolean).join("L");
+    let g = [0,20,40,60,80].map(v => `<line x1="44" x2="${w-60}" y1="${y(v)}" y2="${y(v)}" stroke="#ebeae4"/>`+T(38,y(v)+4,v+"%","end","m")).join("") + wk.map((k,i) => +k.slice(8) <= 7 ? T(x(i),h-8,MN[+k.slice(5,7)],"middle","m") : "").join("");
+    g += STORES.filter(s => s !== foc).map(s => `<path d="${path(s)}" fill="none" stroke="#c9c8c0" stroke-width="1"/>`).join("") + `<path d="${path(foc)}" fill="none" stroke="${RED}" stroke-width="2.5"/>` + T(w-54,y(Math.min(80,by[foc][wk.at(-1)]))+4,foc,"start","",'font-weight="600"');
+    g += wk.map((k,i) => { const o = STORES.filter(s => s !== foc && by[s][k] !== undefined), av = D.weekly.filter(r => r[1] === k && r[0] !== foc).reduce((p,r) => [p[0]+r[2],p[1]+r[3]],[0,0]);
+      return hit(`<rect x="${x(i)-6}" y="0" width="12.5" height="${h-30}" fill="transparent"/>`, `Week of ${+k.slice(8)} ${MN[+k.slice(5,7)]}\n${foc}: ${by[foc][k] === undefined ? "not open" : pc(by[foc][k])}\nOther stores: ${pc(100*av[0]/av[1])}`); }).join("");
+    return `<div class="two">` + card(`${M.t} by store, ${FULL[S.to]}`,"Click a store to focus the whole dashboard on it.",bars(sorted.map(r => ({k:r.s,id:r.s,v:M.f(r.a),c:hl(r.s) ? BLUE : "#cfcec6",tip:`${r.s}, ${cityOf[r.s]}\n${M.t}: ${M.u(M.f(r.a))}\nOrders: ${int(r.a.n)}`})),M.u,`${M.t} by store`,HW,60,"store"),sel("sm",["late","cm","cmt","n","rf","basket"].map(k => [k,METRICS[k].t]),S.sm,"Show")) +
+      card(`Late orders by week: ${foc} against every other store`,S.store ? "Each grey line is another store." : "B03 is shown because it has the worst delays. Pick a store above to change it.",svg(w,h,`Weekly late share for ${foc}`,g) + `<p class="note">Late means more than 5 minutes after the promised time. Full weeks only.</p>`) + `</div>` +
+      card(`Every store in ${FULL[S.to]}`,"Click a column to sort by it.",`<div class="scroll"><table><thead><tr><th scope="col">Store</th><th scope="col" style="text-align:left">City</th>${Object.entries(C).map(([k,c]) => `<th scope="col" ${S.sort === k ? 'aria-sort="other"' : ""}><button data-sort="${k}">${c[0]}${S.sort === k ? " ▾" : ""}</button></th>`).join("")}</tr></thead><tbody>${tb.map(r => `<tr class="${hl(r.s) ? "" : "dim"}"><td>${r.s}</td><td style="text-align:left">${cityOf[r.s]}</td>${Object.values(C).map(c => `<td>${c[2](c[1](r))}</td>`).join("")}</tr>`).join("")}</tbody></table></div><p class="note">Pickers are today's headcount. No history is kept, so orders per picker is only a guide.</p>`);
+  },
+  refunds() {
+    const v = {}, z = {}; MS.forEach(m => { const a = agg(m); v[m] = a.n ? 100*a.rf/a.n : NaN; z[m] = a.n ? 100*(a.rf-a.ring_rf)/(a.n-a.ring) : NaN; });
+    const no = S.noring === "1", t = MS.map(m => agg(m)), ref = t.reduce((s,a) => s+a.refund,0), rr = t.reduce((s,a) => s+a.ring_ref,0);
+    const R = D.riders.filter(r => inScope(r[1])), w = W, h = 330, mx = Math.max(...D.riders.map(r => r[2])), x = n => 60+(w-90)*n/(mx*1.05), y = p => 10+(h-55)*(1-p/35);
+    let g = [0,10,20,30].map(p => `<line x1="60" x2="${w-20}" y1="${y(p)}" y2="${y(p)}" stroke="#ebeae4"/>`+T(52,y(p)+4,p+"%","end","m")).join("") + ticks(0,mx,5).filter(n => n <= mx*1.05).map(n => T(x(n),h-26,int(n),"middle","m")).join("") + T(w/2,h-6,"Orders delivered, April to November","middle","m");
+    g += [...R].sort((p,q) => p[3]/p[2]-q[3]/q[2]).map(r => { const p = 100*r[3]/r[2], bad = p > 15; return hit(`<circle cx="${x(r[2])}" cy="${y(p)}" r="${bad ? 7 : 5}" fill="${bad ? RED : BLUE}" fill-opacity="${bad ? 1 : .45}" stroke="#fff"/>`, `${r[0]}, store ${r[1]}\n${pc(p)} of ${int(r[2])} orders refunded\n${rs(r[4],0)} refunded`); }).join("");
+    const bad = R.filter(r => r[3]/r[2] > .15), ids = bad.map(r => r[0]).sort();
+    if (bad.length) { const bx = x(Math.min(...bad.map(r => r[2])))-14, by = y(28); g += T(bx,by,ids.slice(0,2).join(", "),"end")+(ids.length > 2 ? T(bx,by+17,ids.slice(2).join(", "),"end") : ""); }
+    const top = [...R].sort((p,q) => q[3]/q[2]-p[3]/p[2]).slice(0,8);
+    return `<div class="tiles"><div class="tile"><span>Refunded, ${esc(scope())}</span><b>${lakh(ref)}</b><span>April to November</span></div><div class="tile"><span>Of which the 126 linked accounts</span><b>${lakh(rr)}</b><span>${ref ? pc(100*rr/ref) : "0%"} of refunds here</span></div><div class="tile"><span>Phones used by those accounts</span><b>9</b><span>No other account uses them</span></div></div>` +
+      card("Share of orders refunded, by month",esc(scope())+". Choose Hyderabad, H02 or H03 to see the problem most clearly.",`<div class="checks"><label><input type="checkbox" data-flag="noring" ${no ? "checked" : ""}> Compare with the 126 accounts removed</label></div>` + lines([{name:"All accounts",color:RED,v},...(no ? [{name:"Without the 126 accounts",color:BLUE,v:z}] : [])],pc,"Refund share by month") + more(["Month","All accounts","Without the 126"],MS.filter(m => Number.isFinite(v[m])).map(m => [FULL[m],pc(v[m]),pc(z[m])]))) +
+      card("Four riders stand apart from everyone else",`Each dot is one rider${S.city || S.store ? " in "+esc(scope()) : ""}. Red means refunds on more than 15% of orders.`,(R.some(r => r[3]/r[2] > .15) ? "" : `<p>None of the four riders work here. All four are at H02 and H03 in Hyderabad.</p>`) + svg(w,h,"Riders by orders delivered and refund share",g) + `<p class="note">This is a strong pattern, not proof of intent. Investigate before acting.</p>` + more(["Rider","Store","Orders","Refunded orders","Share refunded","Refunded"],top.map(r => [r[0],r[1],int(r[2]),int(r[3]),pc(100*r[3]/r[2]),rs(r[4],0)])));
+  },
+  growth() {
+    const okc = c => !S.city || c === S.city, A = {}; D.app.forEach(r => (A[r[0]] ??= {})[r[1]] = [r[2],r[3]]);
+    const cs = CITIES.filter(okc).sort((p,q) => A[q]["4.9"][0]/A[q]["4.9"][1]-A[p]["4.9"][0]/A[p]["4.9"][1]), cv = (c,v) => 100*A[c][v][0]/A[c][v][1];
+    const w = HW, rh = 38, h = cs.length*rh+34, x = v => 100+(w-190)*v/13;
+    let g = [0,4,8,12].map(v => `<line x1="${x(v)}" x2="${x(v)}" y1="0" y2="${h-28}" stroke="#ebeae4"/>`+T(x(v),h-8,v+"%","middle","m")).join("");
+    g += cs.map((c,i) => { const y = i*rh+20, a = cv(c,"4.9"), b = cv(c,"5.0"), sh = 100*A[c]["5.0"][1]/(A[c]["5.0"][1]+A[c]["4.9"][1]); return T(90,y+4,c,"end")+`<line x1="${x(a)}" x2="${x(b)}" y1="${y}" y2="${y}" stroke="#c3c2b7" stroke-width="2"/><circle cx="${x(a)}" cy="${y}" r="6" fill="${GREY}"/><circle cx="${x(b)}" cy="${y}" r="6" fill="${BLUE}"/>`+T(x(b)+11,y+4,`+${(b-a).toFixed(2)} pts`)+hit(`<rect x="0" y="${y-rh/2}" width="${w}" height="${rh}" fill="transparent" tabindex="0"/>`,`${c}\nv4.9: ${a.toFixed(2)}%\nv5.0: ${b.toFixed(2)}%\n${sh.toFixed(0)}% of sessions on v5.0`); }).join("");
+    const tot = v => { const s = cs.reduce((p,c) => [p[0]+A[c][v][0],p[1]+A[c][v][1]],[0,0]); return 100*s[0]/s[1]; };
+    const sm = (t,k,m) => t.filter(r => okc(r[0]) && r[1] === m && r[2] === k).reduce((s,r) => s+r[3],0);
+    const cr = Object.keys(CH).map(k => ({k:CH[k],sp:sm(D.spend,k,S.to),n:sm(D.signups,k,S.to)})).filter(r => r.sp > 0 && r.n > 0).map(r => ({...r,v:r.sp/r.n})).sort((p,q) => p.v-q.v);
+    const where = S.city || "all cities";
+    return `<div class="two">` + card("v5.0 converts better in every city",`Orders per 100 sessions, September to November, ${where}.`,legend([[GREY,"v4.9"],[BLUE,"v5.0"]]) + svg(w,h,"Conversion by city and app version",g) + (S.city ? "" : `<p class="note">Added together, v4.9 shows ${tot("4.9").toFixed(1)}% and v5.0 only ${tot("5.0").toFixed(1)}%. That is misleading: most v5.0 sessions are in Pune, Jaipur and Lucknow, where fewer sessions become orders on either version.</p>`) + more(["City","v4.9","v5.0","Difference"],cs.map(c => [c,cv(c,"4.9").toFixed(3)+"%",cv(c,"5.0").toFixed(3)+"%",`+${(cv(c,"5.0")-cv(c,"4.9")).toFixed(3)} pts`]))) +
+      card(`Cost per sign-up, ${FULL[S.to]}`,`Spend divided by sign-ups, ${where}. Change the month above.`,bars(cr.map(r => ({k:r.k,v:r.v,c:BLUE,tip:`${r.k}\nSpend: ${rs(r.sp,0)}\nSign-ups: ${int(r.n)}\nCost each: ${rs(r.v)}`})),v => rs(v,0),"Cost per sign-up by channel",HW,95) + (S.to < 9 ? `<p class="note">Influencer spending began in September.</p>` : "") + more(["Channel","Spend","Sign-ups","Cost per sign-up"],cr.map(r => [r.k,rs(r.sp,0),int(r.n),rs(r.v)]))) + `</div>`;
+  },
+  whatif() {
+    const q = D.whatif, fv = +S.fv, s = S.fs/100, off = fv === 0, st = [];
+    const effS = fv === 150 ? 1 : s;
+    st.push([fv === 150 ? "FEST50 unchanged" : off ? "End FEST50" : `Cut FEST50 to ₹${fv}`, -q.festCm+effS*(q.festCm+q.festKd*(1-fv/150)), -q.festN*(1-effS)]);
+    if (S.ring) st.push(["Block the 126 accounts",-q.ringCm,-q.ringN]);
+    if (S.b03) st.push(["Fix store B03",q.b03Cost+(off ? q.b03Lost*q.normal : 0),off ? q.b03Lost : 0]);
+    if (S.v5 && off) st.push(["v5.0 for everyone",q.v5*q.normal,q.v5]);
+    const cm = st.reduce((p,r) => p+r[1],q.cm), n = st.reduce((p,r) => p+r[2],q.n), mk = q.mkt-(S.inf ? q.infl : 0);
+    const chk = (k,t,sub,dis) => `<div class="ctl chk ${dis ? "dim" : ""}"><label><input type="checkbox" data-flag="${k}" ${S[k] && !dis ? "checked" : ""} ${dis ? "disabled" : ""}> ${t}</label><small>${sub}</small></div>`;
+    return `<h2>What would November have looked like with different decisions?</h2><p class="sub">All stores. Change a setting and the result updates.</p>
+      <div class="two"><div>
+      <div class="ctl"><label for="fv">FEST50 discount: ₹${fv}${fv === 150 ? " (today)" : off ? " (ended)" : ""}</label><input type="range" id="fv" data-range="fv" min="0" max="150" step="10" value="${fv}"></div>
+      <div class="ctl ${fv === 150 ? "dim" : ""}"><label for="fs">FEST50 orders that stay after the change: ${fv === 150 ? 100 : S.fs}%</label><input type="range" id="fs" data-range="fs" min="0" max="100" step="5" value="${fv === 150 ? 100 : S.fs}" ${fv === 150 ? "disabled" : ""}><small>Nobody knows this number yet. Try low and high values.</small></div>
+      ${chk("ring","Block the 126 refund accounts","Their orders and refunds both disappear.")}
+      ${chk("b03","Fix delays at store B03",off ? "Saves rider time and wins back lost orders." : "Counts saved rider time only. Won-back orders are counted once FEST50 has ended.")}
+      ${chk("v5","Move the four large cities fully to app v5.0",off ? "Adds orders at a normal margin." : "Available once FEST50 is ₹0, because extra orders lose money while it runs.",!off)}
+      ${chk("inf","Pause influencer marketing","Changes marketing cost, not margin.")}
+      </div><div>
+      <div class="tiles t2" id="res"><div class="tile"><span>Monthly margin</span><b>${lakh(cm)}</b><span>Actual: ${lakh(q.cm)}</span></div><div class="tile"><span>Margin per order</span><b>${rs(cm/n)}</b><span>Actual: ${rs(q.cm/q.n)}</span></div><div class="tile"><span>Delivered orders</span><b>${int(n)}</b><span>Actual: ${int(q.n)}</span></div><div class="tile"><span>Margin after marketing</span><b>${lakh(cm-mk)}</b><span>Actual: ${lakh(q.cm-q.mkt)}</span></div></div>
+      <h2>Where the change comes from</h2>${bars(st.map(r => ({k:r[0],v:r[1],c:r[1] < 0 ? RED : BLUE,tip:`${r[0]}\nMargin: ${lakh(r[1])}\nOrders: ${int(r[2])}`})),lakh,"Change in monthly margin by action",HW,165)}
+      <p class="note">Based on November's volumes. Assumes orders without FEST50 do not change, and that baskets stay the same size. Extra orders are valued at ${rs(q.normal)}, September's margin without the 126 accounts. This is a guide, not a forecast.</p></div></div>`;
+  }
+};
+
+/* state, rendering, events */
+function read() { const h = new URLSearchParams(location.hash.slice(1)); Object.assign(S,DEF); for (const [k,v] of h) if (k in DEF) S[k] = typeof DEF[k] === "number" ? +v : v; clean(); }
+function clean() {
+  if (!TABS[S.tab]) S.tab = DEF.tab; if (!CITIES.includes(S.city)) S.city = ""; if (!STORES.includes(S.store)) S.store = "";
+  if (S.store && S.city && cityOf[S.store] !== S.city) S.store = "";
+  for (const k of ["from","to"]) if (!MN[S[k]]) S[k] = DEF[k];
+  if (!METRICS[S.metric]) S.metric = DEF.metric; if (!METRICS[S.sm]) S.sm = DEF.sm; if (!["n","cm","cmt","late","rf","basket","load"].includes(S.sort)) S.sort = DEF.sort;
+  S.fv = Math.min(150,Math.max(0,+S.fv || 0)); S.fs = Math.min(100,Math.max(0,+S.fs || 0));
+}
+function draw() {
+  clean();
+  const h = Object.keys(DEF).filter(k => String(S[k]) !== String(DEF[k])).map(k => `${k}=${encodeURIComponent(S[k])}`).join("&");
+  history.replaceState(null,"","#"+h);
+  $("[role=tablist]").innerHTML = Object.entries(TABS).map(([k,t]) => `<button role="tab" id="t-${k}" data-tab="${k}" aria-selected="${k === S.tab}" aria-controls="main" tabindex="${k === S.tab ? 0 : -1}">${t}</button>`).join("");
+  const opt = (v,t,c) => `<option value="${v}" ${String(v) === String(c) ? "selected" : ""}>${t}</option>`;
+  $("#city").innerHTML = opt("","All cities",S.city)+CITIES.map(c => opt(c,c,S.city)).join("");
+  $("#store").innerHTML = opt("","All stores",S.store)+STORES.filter(s => !S.city || cityOf[s] === S.city).map(s => opt(s,`${s}, ${cityOf[s]}`,S.store)).join("");
+  for (const k of ["from","to"]) $("#"+k).innerHTML = MS.map(m => opt(m,FULL[m],S[k])).join("");
+  const two = S.tab === "overview" || S.tab === "bridge";
+  $("#filters").hidden = S.tab === "whatif"; $("#filters").style.display = S.tab === "whatif" ? "none" : "";
+  $("#lFrom").style.display = two ? "" : "none"; $("#lTo").style.display = S.tab === "refunds" ? "none" : ""; $("#toWord").textContent = two ? "with" : "Month";
+  $("#store").parentElement.style.display = S.tab === "growth" ? "none" : "";
+  const f = document.activeElement, key = f && (f.id ? "#"+f.id : ["set","layer","flag","sort"].map(a => f.dataset?.[a] && `[data-${a}="${f.dataset[a]}"]`).find(Boolean));
+  const cw = document.documentElement.clientWidth-40; W = Math.max(320,Math.min(1140,cw)); HW = cw < 960 ? W : (W-28)/2;
+  $("#main").setAttribute("role","tabpanel"); $("#main").setAttribute("aria-labelledby","t-"+S.tab);
+  $("#main").innerHTML = `<section>${V[S.tab]()}</section>`; hide();
+  if (key && document.activeElement === document.body) $(key)?.focus();
+}
+const set = (k,v) => { S[k] = v; draw(); };
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-tab],[data-sort],[data-store],#reset"); if (!t) return;
+  if (t.dataset.tab) { set("tab",t.dataset.tab); $("#t-"+S.tab).focus({preventScroll:true}); window.scrollTo(0,0); }
+  else if (t.dataset.sort) set("sort",t.dataset.sort);
+  else if (t.dataset.store) { const s = t.dataset.store; S.store = S.store === s ? "" : s; if (S.city && S.store) S.city = cityOf[s]; draw(); }
+  else { const tab = S.tab; Object.assign(S,DEF,{tab}); draw(); }
+});
+document.addEventListener("change", e => {
+  const t = e.target, id = t.id;
+  if (id === "city") { S.store = ""; set("city",t.value); } else if (id === "store") { if (t.value) S.city = S.city && cityOf[t.value]; set("store",t.value); }
+  else if (id === "from" || id === "to") set(id,+t.value);
+  else if (t.dataset.set) set(t.dataset.set,t.value);
+  else if (t.dataset.flag) set(t.dataset.flag,t.checked ? "1" : "");
+  else if (t.dataset.layer) set("layers",[...document.querySelectorAll("[data-layer]:checked")].map(x => x.dataset.layer).join(","));
+  else if (t.dataset.range) draw();
+});
+/* while a slider is dragged, refresh everything except the slider itself */
+document.addEventListener("input", e => {
+  const t = e.target, k = t.dataset.range; if (!k) return; S[k] = +t.value; clean();
+  const n = document.createElement("div"); n.innerHTML = V.whatif(); $("#res").parentElement.replaceWith(n.querySelector("#res").parentElement);
+  for (const l of ["fv","fs"]) $(`label[for=${l}]`).textContent = n.querySelector(`label[for=${l}]`).textContent;
+});
+document.addEventListener("keydown", e => {
+  if (e.target.dataset?.tab && /Arrow(Left|Right)/.test(e.key)) { const k = Object.keys(TABS), i = (k.indexOf(S.tab)+(e.key === "ArrowRight" ? 1 : k.length-1))%k.length; set("tab",k[i]); $("#t-"+k[i]).focus(); }
+  if (e.key === "Enter" && e.target.dataset?.store) e.target.dispatchEvent(new MouseEvent("click",{bubbles:true}));
+  if (e.key === "Escape") hide();
+});
+const tip = $("#tip"), hide = () => tip.style.display = "none";
+function show(t,x,y) { tip.textContent = t.dataset.tip; tip.style.display = "block"; const r = tip.getBoundingClientRect(); tip.style.left = Math.max(6,Math.min(innerWidth-r.width-8,x+14))+"px"; tip.style.top = (y+r.height+20 > innerHeight ? y-r.height-10 : y+14)+"px"; }
+document.addEventListener("pointermove", e => { const t = e.target.closest?.("[data-tip]"); t ? show(t,e.clientX,e.clientY) : hide(); });
+document.addEventListener("focusin", e => { if (e.target.dataset?.tip && e.target.matches(":focus-visible")) { const r = e.target.getBoundingClientRect(); show(e.target,r.left+r.width/2,r.top+r.height/2); } else hide(); });
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (Math.abs(document.documentElement.clientWidth-40-W) > 4 && (W < 1140 || innerWidth < 1180)) draw(); },150); });
+addEventListener("hashchange", () => { read(); draw(); });
+read(); draw();
+</script>
+</body>
+</html>
